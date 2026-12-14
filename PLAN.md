@@ -40,14 +40,14 @@
 - 검증(사용자): 보정 전후 영상 육안 확인
 - 결과 (2026-12-14): Claude 검증 **PASS** (V1_01 2912장 전부 읽음, 시각 중복 없이 증가, 145.55초. 없는 경로는 경로를 출력하고 종료 코드 1. `ctest` 2/2). 사용자 검증 NOT TESTED
 
-### T1-3 평가 스크립트  [IN_PROGRESS (사용자 검증 대기)]
+### T1-3 평가 스크립트  [DONE]
 - 관련: FR-005
 - 선행: T1-1
 - 담당: Claude (사용자 검토)
 - 작업: TUM 형식 저장, ground truth 변환(body 좌표 → cam0, `T_BS` 적용), evo로 Sim3 ATE/RPE와 궤적 그림. evo 설치 환경 확인
 - 검증(Claude): 정답 궤적 입력과, 크기를 바꾼 정답 궤적 입력에서 ATE가 0에 가까움
 - 검증(사용자): ATE, RPE, Sim3 정렬이 무엇인지 설명
-- 결과 (2026-12-14): Claude 검증 **PASS**. 합성 궤적 시험(그대로/크기 변경은 ATE < 1e-6m, 잡음 추가는 > 0.03m), V1_01 ground truth를 절반 크기로 줄여 넣었을 때 ATE 3.4e-6m, `ctest` 4/4. 사용자 검증 NOT TESTED
+- 결과 (2026-12-14): Claude 검증 **PASS**. 합성 궤적 시험(그대로/크기 변경은 ATE < 1e-6m, 잡음 추가는 > 0.03m), V1_01 ground truth를 절반 크기로 줄여 넣었을 때 ATE 3.4e-6m, `ctest` 4/4. 사용자 검증 **PASS** (ATE/RPE, Sim3 정렬, `T_BS`를 설명)
 - 구성: evo 1.38.3은 프로젝트 `.venv` (`requirements.txt`). C++ TUM 저장은 `TrajectoryWriter`, 평가는 `scripts/gt_to_tum.py`, `scripts/evaluate.py`
 
 ### T1-4 특징점 추적  [TODO]
