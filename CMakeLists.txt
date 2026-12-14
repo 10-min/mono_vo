@@ -12,13 +12,20 @@ endif()
 find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs video features2d calib3d)
 find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 
-# 소스가 생기면 src/*.cpp 를 여기에 추가한다.
-add_library(mono_vo INTERFACE)
-target_include_directories(mono_vo INTERFACE include ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(mono_vo INTERFACE ${OpenCV_LIBS} Eigen3::Eigen)
+add_library(mono_vo STATIC src/euroc_dataset.cpp)
+target_include_directories(mono_vo PUBLIC include ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(mono_vo PUBLIC ${OpenCV_LIBS} Eigen3::Eigen)
+target_compile_options(mono_vo PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(check_dataset apps/check_dataset.cpp)
+target_link_libraries(check_dataset PRIVATE mono_vo)
 
 enable_testing()
 add_executable(smoke_test tests/smoke_test.cpp)
 target_link_libraries(smoke_test PRIVATE mono_vo)
 target_compile_options(smoke_test PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME smoke COMMAND smoke_test)
+
+add_executable(dataset_test tests/dataset_test.cpp)
+target_link_libraries(dataset_test PRIVATE mono_vo)
+add_test(NAME dataset COMMAND dataset_test)
