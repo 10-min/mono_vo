@@ -50,20 +50,24 @@
 - 결과 (2026-12-14): Claude 검증 **PASS**. 합성 궤적 시험(그대로/크기 변경은 ATE < 1e-6m, 잡음 추가는 > 0.03m), V1_01 ground truth를 절반 크기로 줄여 넣었을 때 ATE 3.4e-6m, `ctest` 4/4. 사용자 검증 **PASS** (ATE/RPE, Sim3 정렬, `T_BS`를 설명)
 - 구성: evo 1.38.3은 프로젝트 `.venv` (`requirements.txt`). C++ TUM 저장은 `TrajectoryWriter`, 평가는 `scripts/gt_to_tum.py`, `scripts/evaluate.py`
 
-### T1-4 특징점 추적  [TODO]
+### T1-4 특징점 추적  [IN_PROGRESS]
 - 관련: FR-002
 - 선행: T1-2
 - 담당: 사용자 (Claude 설명과 리뷰)
 - 작업: 특징점 검출, KLT 추적, 이상치 제거, 부족할 때 보충
 - 검증(Claude): 빌드, 알려진 만큼 평행 이동한 영상에서 추적 오차 확인, 전체 시퀀스 실행
 - 검증(사용자): 추적 영상 육안 확인
+- 진행 (2026-12-19): 검출/KLT/앞뒤 검사/보충을 `FeatureTracker`(`src/feature_tracker.cpp`)로 구현 (사용자 작성).
+  전체 2912장 추적과 프레임별 개수 CSV(`results/track_counts.csv`) 저장 완료.
+  합성 영상 시험(`feature_tracker_test`, (3, 2)px 이동, 허용 0.5px) PASS. 남은 것: 추적 영상 저장(CMake `videoio` 추가, 사용자 승인 필요), 사용자 육안 확인.
 
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
 |---|---|---|---|---|---|---|
-| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-14, T1-3 작업 (4/4) |
-| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-14, T1-3 작업 |
-| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-14, T1-3 작업 |
+| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T1-4 작업 (5/5) |
+| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T1-4 작업 |
+| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T1-4 작업 |
+| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T1-4 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |

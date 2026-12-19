@@ -9,16 +9,19 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs video features2d calib3d)
+find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs videoio video features2d calib3d)
 find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 
-add_library(mono_vo STATIC src/euroc_dataset.cpp src/trajectory_writer.cpp)
+add_library(mono_vo STATIC src/euroc_dataset.cpp src/trajectory_writer.cpp src/feature_tracker.cpp)
 target_include_directories(mono_vo PUBLIC include ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(mono_vo PUBLIC ${OpenCV_LIBS} Eigen3::Eigen)
 target_compile_options(mono_vo PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(check_dataset apps/check_dataset.cpp)
 target_link_libraries(check_dataset PRIVATE mono_vo)
+
+add_executable(track apps/track.cpp)
+target_link_libraries(track PRIVATE mono_vo)
 
 enable_testing()
 add_executable(smoke_test tests/smoke_test.cpp)
@@ -41,3 +44,7 @@ if(EXISTS ${EVAL_PYTHON})
 else()
   message(WARNING "no .venv: evaluate test is skipped (see requirements.txt)")
 endif()
+
+add_executable(feature_tracker_test tests/feature_tracker_test.cpp)
+target_link_libraries(feature_tracker_test PRIVATE mono_vo)
+add_test(NAME feature_tracker COMMAND feature_tracker_test)
