@@ -50,7 +50,7 @@
 - 결과 (2026-12-14): Claude 검증 **PASS**. 합성 궤적 시험(그대로/크기 변경은 ATE < 1e-6m, 잡음 추가는 > 0.03m), V1_01 ground truth를 절반 크기로 줄여 넣었을 때 ATE 3.4e-6m, `ctest` 4/4. 사용자 검증 **PASS** (ATE/RPE, Sim3 정렬, `T_BS`를 설명)
 - 구성: evo 1.38.3은 프로젝트 `.venv` (`requirements.txt`). C++ TUM 저장은 `TrajectoryWriter`, 평가는 `scripts/gt_to_tum.py`, `scripts/evaluate.py`
 
-### T1-4 특징점 추적  [IN_PROGRESS]
+### T1-4 특징점 추적  [DONE]
 - 관련: FR-002
 - 선행: T1-2
 - 담당: 사용자 (Claude 설명과 리뷰)
@@ -59,7 +59,8 @@
 - 검증(사용자): 추적 영상 육안 확인
 - 진행 (2026-12-19): 검출/KLT/앞뒤 검사/보충을 `FeatureTracker`(`src/feature_tracker.cpp`)로 구현 (사용자 작성).
   전체 2912장 추적과 프레임별 개수 CSV(`results/track_counts.csv`) 저장 완료.
-  합성 영상 시험(`feature_tracker_test`, (3, 2)px 이동, 허용 0.5px) PASS. 남은 것: 추적 영상 저장(CMake `videoio` 추가, 사용자 승인 필요), 사용자 육안 확인.
+  합성 영상 시험(`feature_tracker_test`, (3, 2)px 이동, 허용 0.5px) PASS. 
+  추적 영상 `results/tracking.mp4` 저장 (`videoio` 추가, 사용자 승인). 사용자 육안 확인 **PASS** (2026-12-19).
 
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
