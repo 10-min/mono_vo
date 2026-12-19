@@ -78,12 +78,14 @@
 - 검증(Claude): 투영 정확도, 에피폴라 제약식 x1ᵀ K⁻ᵀ [t]× R K⁻¹ x0 ≈ 0, 같은 시드는 같은 결과, 잡음과 이상치 개수 확인. 일부러 틀린 규약을 넣으면 시험이 실패하는지
 - 결과 (2026-12-19): **PASS**. 에피폴라 잔차 최대 3e-8, 잡음 σ 0.497px (지정 0.5), 이상치 292/1000 (지정 30%). 규약 변이 2종(t 부호 반전, E에 Rᵀ 사용) 모두 시험이 실패함을 확인. `ctest` 6/6
 
-### T2-2 시차 확인  [TODO]
+### T2-2 시차 확인  [DONE]
 - 관련: FR-003
 - 선행: T2-1
 - 담당: 사용자
 - 작업: 추적된 점의 평균 이동량이 기준 이상인 프레임 쌍 고르기. 정지 구간에서는 미룸
 - 검증(Claude): 합성 이동량으로 기준 위아래 판정 시험
+- 기준 (`가정`, V1_01 측정 175곳에서 도출): 중앙값 이동량 ≥ 15px, 앞뒤 검사 통과 점 ≥ 50개, 기준 프레임에서 최대 20장 탐색. 정지 구간(약 100번 프레임까지)은 20장 뒤에도 1px 미만
+- 결과 (2026-12-19): **PASS**. 합성 5/10/30px 이동에서 측정 2.99999/10/30px, 정지 영상은 연기(nullopt), 20장 안에 못 닿으면 포기, 범위 밖 프레임 미접근. 틀린 구현 4종(점 개수 조건 제거, 범위 검사 제거, 중앙값→최솟값, >=→>)이 시험에서 실패함을 확인. `ctest` 7/7. 실제 V1_01: 0, 50번 시작은 연기, 100번 시작은 107, 150→155, 600→601, 1200→1203
 
 ### T2-3 Essential matrix와 상대 자세  [TODO]
 - 관련: FR-003
@@ -109,11 +111,12 @@
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
 |---|---|---|---|---|---|---|
-| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-1 작업 (6/6) |
-| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T2-1 작업 |
-| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T2-1 작업 |
-| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T2-1 작업 |
-| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-1 작업 |
+| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-2 작업 (7/7) |
+| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T2-2 작업 |
+| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T2-2 작업 |
+| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T2-2 작업 |
+| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-2 작업 |
+| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-19, T2-2 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
