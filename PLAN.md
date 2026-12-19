@@ -87,12 +87,15 @@
 - 기준 (`가정`, V1_01 측정 175곳에서 도출): 중앙값 이동량 ≥ 15px, 앞뒤 검사 통과 점 ≥ 50개, 기준 프레임에서 최대 20장 탐색. 정지 구간(약 100번 프레임까지)은 20장 뒤에도 1px 미만
 - 결과 (2026-12-19): **PASS**. 합성 5/10/30px 이동에서 측정 2.99999/10/30px, 정지 영상은 연기(nullopt), 20장 안에 못 닿으면 포기, 범위 밖 프레임 미접근. 틀린 구현 4종(점 개수 조건 제거, 범위 검사 제거, 중앙값→최솟값, >=→>)이 시험에서 실패함을 확인. `ctest` 7/7. 실제 V1_01: 0, 50번 시작은 연기, 100번 시작은 107, 150→155, 600→601, 1200→1203
 
-### T2-3 Essential matrix와 상대 자세  [TODO]
+### T2-3 Essential matrix와 상대 자세  [DONE]
 - 관련: FR-003
 - 선행: T2-1
 - 담당: 사용자
 - 작업: `findEssentialMat`(RANSAC)과 `recoverPose`로 R, t 추정
+- 정제 (2026-12-19, 사용자 승인): RANSAC 의 E 는 최소 표본(5점) 모델이라 잡음에서 오차가 큼(σ=0.5px 이동 방향 평균 3.05° vs inlier 전체 8점 최소제곱 1.06°). `recoverPose` 뒤에 inlier 로 E 를 다시 맞추고 `recoverPose` 를 한 번 더 호출한다. 인터페이스는 그대로
 - 검증(Claude): 합성 데이터에서 회전 오차 0.5° 이하, 이동 방향 오차 2° 이하 (이상치 포함 시험 포함)
+- 시험 조건 변경 (2026-12-19, 사용자 승인): 잡음 0.5px 에서는 이 장면(기선/깊이 ≈ 1/10)의 이동 방향이 통계적으로 2° 를 자주 넘음(50시드 중 16~19개, 실측). 잡음 0.25px 이하는 모든 시드가 기준 만족, 이상치 포함과 0.5px 는 5시드 중앙값으로 판정. 실제 잡음 수준은 T2-5 에서 재투영 오차로 확인
+- 결과 (2026-12-19): **PASS**. `two_view_test` 통과(잡음 없음/0.25px 전 시드, 이상치 30%·다른 운동 20%·0.5px 중앙값), 이상치 제거 90% 이상, 정상점 유지 80% 이상, 대응 4개 이하 nullopt. 변이 시험 6종(t 부호 반전, R 전치, 정제 생략, inliers=0, RANSAC 임계값 1000px 등)이 모두 시험에서 실패함을 확인. clean build 경고 없음, `ctest` 8/8
 
 ### T2-4 삼각측량과 초기화 판정  [TODO]
 - 관련: FR-003
@@ -111,12 +114,13 @@
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
 |---|---|---|---|---|---|---|
-| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-2 작업 (7/7) |
-| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T2-2 작업 |
-| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T2-2 작업 |
-| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T2-2 작업 |
-| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-2 작업 |
-| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-19, T2-2 작업 |
+| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-3 작업 (8/8) |
+| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T2-3 작업 |
+| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T2-3 작업 |
+| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T2-3 작업 |
+| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-3 작업 |
+| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-19, T2-3 작업 |
+| R-07 | T2-3 | `ctest --test-dir build -R two_view`: 합성 데이터 회전 0.5°, 이동 방향 2° (조건별 전 시드 또는 중앙값), 마스크, 대응 부족 | Claude | `src/two_view.cpp`, `tests/two_view_test.cpp` | PASS | 2026-12-19, T2-3 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
