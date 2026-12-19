@@ -48,3 +48,7 @@ endif()
 add_executable(feature_tracker_test tests/feature_tracker_test.cpp)
 target_link_libraries(feature_tracker_test PRIVATE mono_vo)
 add_test(NAME feature_tracker COMMAND feature_tracker_test)
+
+add_executable(synthetic_scene_test tests/synthetic_scene_test.cpp)
+target_link_libraries(synthetic_scene_test PRIVATE mono_vo)
+add_test(NAME synthetic_scene COMMAND synthetic_scene_test)

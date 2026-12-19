@@ -7,8 +7,8 @@
 
 | Phase | 목표 | 관련 FR | 상태 | 승인일 |
 |---|---|---|---|---|
-| 1 (~12/19) | 입력과 평가 기반, 특징점 추적 | FR-001, 002, 005 | IN_PROGRESS | |
-| 2 (~12/23) | 2-view 초기화 | FR-003 | TODO | |
+| 1 (~12/19) | 입력과 평가 기반, 특징점 추적 | FR-001, 002, 005 | DONE | 2026-12-19 |
+| 2 (~12/23) | 2-view 초기화 | FR-003 | IN_PROGRESS | 2026-12-19 |
 | 3 (~12/28) | PnP와 지도 갱신으로 전체 궤적 | FR-004 | TODO | |
 | 4 (~12/31) | 3회 평가, 실패 분석, README | FR-005 | TODO | |
 | 5 (1월) | Local BA, ORB-SLAM3 단안 비교 | FR-006, 007 | TODO | |
@@ -62,16 +62,62 @@
   합성 영상 시험(`feature_tracker_test`, (3, 2)px 이동, 허용 0.5px) PASS. 
   추적 영상 `results/tracking.mp4` 저장 (`videoio` 추가, 사용자 승인). 사용자 육안 확인 **PASS** (2026-12-19).
 
+## Phase 2. 2-view 초기화
+- 목표: 추적된 점 대응으로 두 프레임 사이의 상대 자세(R, t)와 3D점을 구한다. 스케일은 임의.
+- 완료 조건:
+  1. 합성 데이터(알려진 자세와 3D점)에서 회전 오차 0.5° 이하, 이동 방향 오차 2° 이하 `가정`.
+  2. 시차나 inlier가 부족하면 초기화를 미루고 이유를 출력한다.
+  3. 실제 V1_01 프레임 쌍에서 초기화가 성공하고, inlier 수와 재투영 오차를 확인할 수 있다.
+  4. clean build와 자동 회귀 시험이 모두 통과한다.
+
+### T2-1 합성 두 시점 데이터  [DONE]
+- 관련: FR-003
+- 선행: Phase 1
+- 담당: Claude
+- 작업: 알려진 R, t와 3D점으로 두 카메라의 2D 대응을 만드는 시험용 도구(`tests/synthetic_scene.hpp`). 잡음과 이상치 비율 지정 가능. 규약: X1 = R X0 + t
+- 검증(Claude): 투영 정확도, 에피폴라 제약식 x1ᵀ K⁻ᵀ [t]× R K⁻¹ x0 ≈ 0, 같은 시드는 같은 결과, 잡음과 이상치 개수 확인. 일부러 틀린 규약을 넣으면 시험이 실패하는지
+- 결과 (2026-12-19): **PASS**. 에피폴라 잔차 최대 3e-8, 잡음 σ 0.497px (지정 0.5), 이상치 292/1000 (지정 30%). 규약 변이 2종(t 부호 반전, E에 Rᵀ 사용) 모두 시험이 실패함을 확인. `ctest` 6/6
+
+### T2-2 시차 확인  [TODO]
+- 관련: FR-003
+- 선행: T2-1
+- 담당: 사용자
+- 작업: 추적된 점의 평균 이동량이 기준 이상인 프레임 쌍 고르기. 정지 구간에서는 미룸
+- 검증(Claude): 합성 이동량으로 기준 위아래 판정 시험
+
+### T2-3 Essential matrix와 상대 자세  [TODO]
+- 관련: FR-003
+- 선행: T2-1
+- 담당: 사용자
+- 작업: `findEssentialMat`(RANSAC)과 `recoverPose`로 R, t 추정
+- 검증(Claude): 합성 데이터에서 회전 오차 0.5° 이하, 이동 방향 오차 2° 이하 (이상치 포함 시험 포함)
+
+### T2-4 삼각측량과 초기화 판정  [TODO]
+- 관련: FR-003
+- 선행: T2-3
+- 담당: 사용자
+- 작업: 삼각측량, 깊이 양수(cheirality) 검사, inlier 부족 시 초기화 연기
+- 검증(Claude): 합성 3D점 복원(스케일 정렬 후), 대응 부족 시 연기
+
+### T2-5 실제 프레임 쌍 확인  [TODO]
+- 관련: FR-003
+- 선행: T2-2, T2-4
+- 담당: 사용자와 Claude
+- 작업: V1_01에서 실행하고 inlier 수, 재투영 오차 출력, 영상으로 시각화
+- 검증(사용자): 초기화가 성공한 프레임 쌍의 육안 확인
+
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
 |---|---|---|---|---|---|---|
-| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T1-4 작업 (5/5) |
-| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T1-4 작업 |
-| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T1-4 작업 |
-| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T1-4 작업 |
+| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-1 작업 (6/6) |
+| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T2-1 작업 |
+| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T2-1 작업 |
+| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T2-1 작업 |
+| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-1 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
 |---|---|---|---|
 | 2026-12-14 | PRD | 승인 | |
 | 2026-12-14 | PLAN (Phase 개요, Phase 1 Task) | 승인 | |
+| 2026-12-19 | Phase 1 완료, Phase 2 상세 Task | 승인 | T1-2, T1-4 사용자 검증 PASS 후 |
