@@ -17,6 +17,7 @@ struct SceneConfig {
   int num_points = 200;
   double noise_px = 0.0;        // 관측 잡음의 표준편차
   double outlier_ratio = 0.0;   // pts1 을 무작위 위치로 바꿀 비율
+  double planar_depth = 0.0;    // > 0: 모든 점을 카메라 0 의 Z = planar_depth 평면 위에 놓는다 (평면 퇴화 시험용)
   unsigned seed = 1;
 };
 
@@ -62,7 +63,8 @@ inline TwoViewScene makeTwoViewScene(const SceneConfig& config = {}) {
 
   // 두 카메라 모두에서 보이는 점만 모은다. (카메라 0 앞쪽 4~10 m 의 상자 안)
   while (static_cast<int>(scene.points.size()) < config.num_points) {
-    const cv::Vec3d X0(rng.uniform(-4.0, 4.0), rng.uniform(-3.0, 3.0), rng.uniform(4.0, 10.0));
+    cv::Vec3d X0(rng.uniform(-4.0, 4.0), rng.uniform(-3.0, 3.0), rng.uniform(4.0, 10.0));
+    if (config.planar_depth > 0) X0[2] = config.planar_depth;  // 난수 소비 순서는 그대로 둔다
     const cv::Vec3d X1 = scene.R * X0 + scene.t;
     cv::Point2f p0, p1;
     if (!project(X0, p0) || !project(X1, p1)) continue;
