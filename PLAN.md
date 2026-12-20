@@ -135,12 +135,14 @@
   4. 궤적이 TUM 형식으로 저장되고 평가 스크립트가 돈다.
   5. clean build 와 자동 회귀 시험이 모두 통과한다.
 
-### T3-1 지도 자료구조와 점 ID  [TODO]
+### T3-1 점 ID 유지  [DONE]
 - 관련: FR-004
 - 선행: Phase 2
 - 담당: 사용자 (시험과 틀은 Claude)
 - 작업: 지도점(3D 위치, ID), 키프레임(자세, 관측), 추적 점과 지도점의 대응을 담는 자료구조. `FeatureTracker` 가 점 ID 를 유지하도록 변경 필요(인터페이스 변경 — 착수 전 승인)
 - 검증(Claude): 점이 추적되는 동안 ID 가 유지되고 사라진 점의 ID 는 재사용되지 않는지, 기존 `feature_tracker` 시험 회귀
+- 범위 조정 (2026-12-20, 사용자 승인): 이 Task 는 `FeatureTracker` 의 점 ID 부여(`TrackedPoint {id, position}`)까지만 한다. 지도점과 키프레임 자료구조는 쓰는 Task(T3-2, T3-3)에서 만든다. 아직 쓰이지 않는 자료구조를 미리 설계하지 않기 위함. 관련 문구는 위 작업 설명을 따른다
+- 결과 (2026-12-20): **PASS**. `feature_tracker_id_test` 통과(한 장 안의 id 고유, 이어진 점의 id 유지, 보충된 점은 새 id 이고 이전 최댓값보다 큼, 12장 영상열에서 재사용 없음, 영상 교체 시 id 단절). 틀린 구현 4종(살아남은 점에 새 id, id 를 인덱스로 재부여, 보충마다 id 초기화, id 고정)에서 시험이 실패함을 확인. 기존 `feature_tracker_test`(R-04) 통과, `track` 이 V1_01 전체를 오류 없이 처리. clean build 경고 없음, `ctest` 11/11
 
 ### T3-2 PnP 자세 추정  [TODO]
 - 관련: FR-004
@@ -174,15 +176,16 @@
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
 |---|---|---|---|---|---|---|
-| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-5 작업 (10/10) |
-| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-20, T2-5 작업 |
-| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-20, T2-5 작업 |
-| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
-| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T2-5 작업 |
-| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
-| R-07 | T2-3 | `ctest --test-dir build -R two_view`: 합성 데이터 회전 0.5°, 이동 방향 2° (조건별 전 시드 또는 중앙값), 마스크, 대응 부족 | Claude | `src/two_view.cpp`, `tests/two_view_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
-| R-08 | T2-4 | `ctest --test-dir build -R initializer`: 3D 복원, 재투영 오차, 연기 사유 4종, 평면·거의 순수 회전 퇴화, 삼각각 필터, toString | Claude | `src/initializer.cpp`, `tests/initializer_test.cpp`, `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T2-5 작업 |
-| R-09 | T2-5 | `ctest --test-dir build -R track_pair`: 대응 추출 이동량, 평행 이동은 Degenerate | Claude | `src/track_pair.cpp`, `tests/track_pair_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T3-1 작업 (11/11) |
+| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-20, T3-1 작업 |
+| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-07 | T2-3 | `ctest --test-dir build -R two_view`: 합성 데이터 회전 0.5°, 이동 방향 2° (조건별 전 시드 또는 중앙값), 마스크, 대응 부족 | Claude | `src/two_view.cpp`, `tests/two_view_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-08 | T2-4 | `ctest --test-dir build -R initializer`: 3D 복원, 재투영 오차, 연기 사유 4종, 평면·거의 순수 회전 퇴화, 삼각각 필터, toString | Claude | `src/initializer.cpp`, `tests/initializer_test.cpp`, `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-09 | T2-5 | `ctest --test-dir build -R track_pair`: 대응 추출 이동량, 평행 이동은 Degenerate | Claude | `src/track_pair.cpp`, `tests/track_pair_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-10 | T3-1 | `ctest --test-dir build -R feature_tracker_id`: id 유지, 새 id 증가, 재사용 없음 | Claude | `src/feature_tracker.cpp`, `include/mono_vo/feature_tracker.hpp`, `tests/feature_tracker_id_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |

@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
       const auto& points = tracker.points();
       for (std::size_t i = 0; i < points.size(); ++i) {
         const cv::Scalar color = i < result.tracked ? cv::Scalar(0, 255, 0) : cv::Scalar(0, 0, 255);
-        cv::circle(view, points[i], 3, color, -1);
+        cv::circle(view, points[i].position, 3, color, -1);
       }
       cv::putText(view, "frame " + std::to_string(frame) + "  tracked " + std::to_string(result.tracked) +
                             "  total " + std::to_string(result.total),

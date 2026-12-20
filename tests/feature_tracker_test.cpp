@@ -24,6 +24,12 @@ cv::Mat shifted(const cv::Mat& image, double dx, double dy) {
   return result;
 }
 
+std::vector<cv::Point2f> positions(const std::vector<mono_vo::TrackedPoint>& points) {
+  std::vector<cv::Point2f> result;
+  for (const auto& point : points) result.push_back(point.position);
+  return result;
+}
+
 }  // namespace
 
 int main() {
@@ -38,7 +44,7 @@ int main() {
 
   const cv::Mat image0 = makeTexture();
   tracker.process(image0);
-  const std::vector<cv::Point2f> old_points = tracker.points();
+  const std::vector<cv::Point2f> old_points = positions(tracker.points());
   if (old_points.size() < 30) {
     std::cerr << "FAIL: 첫 장에서 점이 너무 적음: " << old_points.size() << '\n';
     return EXIT_FAILURE;
@@ -53,7 +59,7 @@ int main() {
   // 새 점마다 "(dx, dy) 만큼 되돌린 위치" 근처에 옛 점이 있어야 한다. 옛 점끼리는 20px 이상
   // 떨어져 있으므로 짝이 하나로 정해진다.
   int wrong = 0;
-  for (const cv::Point2f& point : tracker.points()) {
+  for (const cv::Point2f& point : positions(tracker.points())) {
     bool found = false;
     for (const cv::Point2f& old_point : old_points) {
       // TODO 7-1 (직접 작성): 옛 점이 (dx, dy) 만큼 옮겨 간 위치를 expected 로 만든다.
