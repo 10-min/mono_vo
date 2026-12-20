@@ -14,7 +14,7 @@ struct InitConfig {
   PoseConfig pose;                     // T2-3 설정 재사용
   std::size_t min_inliers = 50;        // E 의 inlier 가 이보다 적으면 미룬다
   double min_triangulation_deg = 1.0;  // 점마다 두 시선 사이 각도. 이보다 작으면 그 점을 버린다
-  double max_h_inlier_ratio = 0.9;     // H inlier 비율이 이 이상이면 순수 회전/평면으로 보고 미룬다
+  double max_h_inlier_ratio = 0.95;    // H inlier 비율이 이 이상이면 순수 회전/평면으로 보고 미룬다
   double h_threshold_px = 3.0;         // findHomography RANSAC 임계값
 };
 
