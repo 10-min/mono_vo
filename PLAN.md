@@ -108,24 +108,33 @@
 - 변이 시험: 9종 중 7종 검출(H 감지 제거, point_index, E 대신 전체 inlier, P1 에 Rᵀ, 재투영 오차 0, min_inliers 제거, 삼각각 필터 제거). **미검출 2종**: 카메라 0 / 카메라 1 의 Z > 0 검사 제거. `recoverPose` 의 mask 가 이미 cheirality 를 걸러서 공개 인터페이스로는 이 검사에 닿는 입력을 만들 수 없음. 방어용 중복 검사로 두고, 시험으로 보장하지 않음
 - 미결정 (T2-5 실측): `min_inliers`(50), `max_h_inlier_ratio`(0.9), `h_threshold_px`(3.0), `min_triangulation_deg`(1.0), 3D 정확도 기준(1%, 5%)
 
-### T2-5 실제 프레임 쌍 확인  [TODO]
+### T2-5 실제 프레임 쌍 확인  [IN_PROGRESS (사용자 검증 대기)]
 - 관련: FR-003
 - 선행: T2-2, T2-4
 - 담당: 사용자와 Claude
 - 작업: V1_01에서 실행하고 inlier 수, 재투영 오차 출력, 영상으로 시각화
 - 검증(사용자): 초기화가 성공한 프레임 쌍의 육안 확인
+- 구현 (2026-12-20): `trackPair`(`src/track_pair.cpp`, 대응 추출)와 `apps/init_check.cpp` 추가. 사용법 `./build/init_check ~/datasets/euroc/V1_01_easy [first ...]`, 그림은 `results/init_<first>_<second>.png` (초록: 3D점이 된 대응, 빨강: 그 밖). `track_pair_test` 통과(이동량 (3, 2)px, 같은 영상, 관계없는 영상, 무늬 없는 영상, 평행 이동 영상은 Degenerate), `ctest` 10/10
+- 실측 (V1_01, 시작 프레임 120~2760 을 60 간격으로 45쌍, 짝은 `findInitFrame`): 
+  - Ok 18쌍: 재투영 오차 0.08~0.83px (대부분 0.08~0.35), 3D점 52~182개, E inlier 비율 0.62~0.99, H 비율(3px) 0.52~0.93
+  - 순수 회전(E 비율 0.00): H 비율(3px) 0.97~1.00 이 11쌍 이상. 짝 프레임 간격은 1~3장 — 시차 15px 를 이동이 아니라 회전으로 채움
+  - 경계(H 비율 0.90~0.96): E 비율 0.89~0.96 으로 E 가 잘 맞는 쌍(1320, 1380, 1560, 2160, 2700)이 `max_h_inlier_ratio` 0.9 로 Degenerate 가 됨. 기준을 0.95~0.97 로 올릴지 사용자 판단 필요
+  - `TooFewPoints` 9쌍 정도: E 는 잘 맞는데(예: 120→138, E 0.91) 삼각각 1° 미만이라 점이 걸러짐. 기선이 짧음
+  - 이로 보아 `findInitFrame` 의 시차 기준(중앙값 15px)이 회전과 이동을 구분하지 못함. 프레임 쌍 선택 개선은 PRD/PLAN 범위 결정 필요
+- 사용자 확인 절차: `./build/init_check ~/datasets/euroc/V1_01_easy` 실행 후 `results/init_*.png` 확인. 기대 결과 — 540, 780, 1080, 1200, 1440 은 status=ok 이고 초록 대응선이 장면 이동 방향으로 일관되게 뻗음(엇갈리거나 흩어진 선이 거의 없음). 600, 240 은 degenerate(순수 회전)이고 선들이 한 방향으로 평행하게 뻗음
 
 ## 회귀 시험 목록
 | ID | Task | 시험 방법 | 주체 | 관련 파일/모듈 | 상태 | 마지막 확인(날짜, 커밋) |
 |---|---|---|---|---|---|---|
-| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-4 작업 (9/9) |
-| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-19, T2-4 작업 |
-| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-19, T2-4 작업 |
-| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-19, T2-4 작업 |
-| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-4 작업 |
-| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-19, T2-4 작업 |
-| R-07 | T2-3 | `ctest --test-dir build -R two_view`: 합성 데이터 회전 0.5°, 이동 방향 2° (조건별 전 시드 또는 중앙값), 마스크, 대응 부족 | Claude | `src/two_view.cpp`, `tests/two_view_test.cpp` | PASS | 2026-12-19, T2-4 작업 |
-| R-08 | T2-4 | `ctest --test-dir build -R initializer`: 3D 복원, 재투영 오차, 연기 사유 4종, 평면·거의 순수 회전 퇴화, 삼각각 필터, toString | Claude | `src/initializer.cpp`, `tests/initializer_test.cpp`, `tests/synthetic_scene.hpp` | PASS | 2026-12-19, T2-4 작업 |
+| R-01 | T1-1 | `rm -rf build && cmake -S . -B build && cmake --build build && ctest --test-dir build` | Claude | `CMakeLists.txt`, `tests/` | PASS | 2026-12-19, T2-5 작업 (10/10) |
+| R-02 | T1-2 | `./build/check_dataset ~/datasets/euroc/V1_01_easy`: 2912장, 종료 코드 0 | Claude | `src/euroc_dataset.cpp`, `apps/check_dataset.cpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-03 | T1-3 | `ctest --test-dir build -R evaluate` (`.venv` 필요) | Claude | `scripts/`, `tests/evaluate_test.py`, `requirements.txt` | PASS | 2026-12-20, T2-5 작업 |
+| R-04 | T1-4 | `ctest --test-dir build -R feature_tracker`: 합성 (3, 2)px 이동 영상에서 모든 점이 0.5px 이내로 일치, 80% 이상 생존 | Claude | `src/feature_tracker.cpp`, `tests/feature_tracker_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-05 | T2-1 | `ctest --test-dir build -R synthetic_scene`: 투영 일치, 에피폴라 제약식, 시드 재현성, 잡음 σ, 이상치 비율 | Claude | `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-06 | T2-2 | `ctest --test-dir build -R parallax`: 이동량 측정, 판정 경계, 프레임 쌍 선택, 연기, 범위 | Claude | `src/parallax.cpp`, `tests/parallax_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-07 | T2-3 | `ctest --test-dir build -R two_view`: 합성 데이터 회전 0.5°, 이동 방향 2° (조건별 전 시드 또는 중앙값), 마스크, 대응 부족 | Claude | `src/two_view.cpp`, `tests/two_view_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-08 | T2-4 | `ctest --test-dir build -R initializer`: 3D 복원, 재투영 오차, 연기 사유 4종, 평면·거의 순수 회전 퇴화, 삼각각 필터, toString | Claude | `src/initializer.cpp`, `tests/initializer_test.cpp`, `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T2-5 작업 |
+| R-09 | T2-5 | `ctest --test-dir build -R track_pair`: 대응 추출 이동량, 평행 이동은 Degenerate | Claude | `src/track_pair.cpp`, `tests/track_pair_test.cpp` | PASS | 2026-12-20, T2-5 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
