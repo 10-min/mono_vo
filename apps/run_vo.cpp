@@ -5,6 +5,8 @@
 #include "mono_vo/trajectory_writer.hpp"
 #include "mono_vo/visual_odometry.hpp"
 
+#include <opencv2/core.hpp>
+
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -27,7 +29,8 @@ int main(int argc, char** argv) {
 
     mono_vo::VisualOdometry vo(dataset.camera().K);
     std::ofstream frames_csv(out_dir / "vo_frames.csv");
-    frames_csv << "frame,timestamp_ns,state,has_pose,map_id,map_points,pnp_matches,pnp_inliers,time_ms\n";
+    frames_csv << "frame,timestamp_ns,state,has_pose,map_id,map_points,pnp_matches,pnp_inliers,time_ms,"
+                  "tracked_points,tri_candidates,tri_added,tri_rej_infinite,tri_rej_depth,tri_rej_angle,tri_rej_reproj,mean_brightness\n";
     std::ofstream log(out_dir / "vo_log.txt");
     std::map<int, std::unique_ptr<mono_vo::TrajectoryWriter>> writers;
     std::map<int, std::size_t> map_frames;
@@ -41,7 +44,10 @@ int main(int argc, char** argv) {
 
       frames_csv << i << ',' << dataset.frames()[i].timestamp_ns << ','
                  << (r.state == mono_vo::VoState::Tracking ? "tracking" : "initializing") << ',' << r.has_pose << ','
-                 << r.map_id << ',' << r.map_points << ',' << r.pnp_matches << ',' << r.pnp_inliers << ',' << ms << '\n';
+                 << r.map_id << ',' << r.map_points << ',' << r.pnp_matches << ',' << r.pnp_inliers << ',' << ms << ',' << r.tracked_points << ','
+                 << r.triangulation.candidates << ',' << r.triangulation.added << ',' << r.triangulation.rejected_infinite << ','
+                 << r.triangulation.rejected_depth << ',' << r.triangulation.rejected_angle << ','
+                 << r.triangulation.rejected_reproj << ',' << cv::mean(image)[0] << '\n';
       if (!r.event.empty()) {
         log << "frame " << i << " (map " << r.map_id << "): " << r.event << '\n';
         if (r.event.find("pnp 실패") != std::string::npos) ++failures;

@@ -8,6 +8,7 @@ FrameResult VisualOdometry::process(const cv::Mat& undistorted_image) {
   tracker_.process(undistorted_image);
   const auto& points = tracker_.points();
   FrameResult result = state_ == VoState::Initializing ? initializing(points) : tracking(points);
+  result.tracked_points = points.size();
   ++frame_;
   return result;
 }
@@ -120,7 +121,8 @@ FrameResult VisualOdometry::tracking(const std::vector<TrackedPoint>& points) {
     kf.R = pose->R;
     kf.t = pose->t;
     for (const auto& p : points) kf.observations[p.id] = p.position;
-    const std::size_t added = triangulateNewPoints(map_, map_.keyframes.back(), kf, K_, config_.keyframe);
+    const std::size_t added =
+        triangulateNewPoints(map_, map_.keyframes.back(), kf, K_, config_.keyframe, &out.triangulation);
     map_.keyframes.push_back(std::move(kf));
     out.event = "키프레임: 지도점 +" + std::to_string(added);
   }

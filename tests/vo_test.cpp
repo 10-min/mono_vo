@@ -190,6 +190,22 @@ int main() {
   for (const auto& r : results) keyframe_event |= r.event.find("키프레임") != std::string::npos;
   check(keyframe_event, "키프레임이 한 번 이상 추가됨");
 
+  // 5. 계측 필드: 추적 중인 점 수, 삼각측량 통계. 키프레임 사건의 "+N" 은 통계의 added 와 같다.
+  for (int i = 0; i < total; ++i) {
+    const auto& r = results[i];
+    const auto& st = r.triangulation;
+    check(r.tracked_points > 0, "프레임 " + std::to_string(i) + " 추적 점 수가 기록됨");
+    check(r.pnp_matches <= r.tracked_points, "PnP 대응은 추적 점보다 많을 수 없다");
+    check(st.added + st.rejected_infinite + st.rejected_depth + st.rejected_angle + st.rejected_reproj == st.candidates,
+          "프레임 " + std::to_string(i) + " 삼각측량 통계의 합이 맞음");
+    const bool keyframe = r.event.find("키프레임") != std::string::npos;
+    if (keyframe) {
+      check(r.event.find("+" + std::to_string(st.added)) != std::string::npos, "프레임 " + std::to_string(i) + " 사건의 +N 이 통계와 같음: " + r.event);
+    } else {
+      check(st.candidates == 0, "키프레임이 아닌 프레임은 삼각측량하지 않음 (프레임 " + std::to_string(i) + ")");
+    }
+  }
+
   if (g_failures == 0) std::cout << "vo_test: all passed\n";
   return g_failures == 0 ? 0 : 1;
 }

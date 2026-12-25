@@ -76,6 +76,15 @@ target_link_libraries(init_check PRIVATE mono_vo)
 add_executable(run_vo apps/run_vo.cpp)
 target_link_libraries(run_vo PRIVATE mono_vo)
 
+add_executable(failure_view apps/failure_view.cpp)
+target_link_libraries(failure_view PRIVATE mono_vo)
+
+add_executable(track_age_check apps/track_age_check.cpp)
+target_link_libraries(track_age_check PRIVATE mono_vo)
+
+add_executable(brightness_check apps/brightness_check.cpp)
+target_link_libraries(brightness_check PRIVATE mono_vo)
+
 add_executable(feature_tracker_id_test tests/feature_tracker_id_test.cpp)
 target_link_libraries(feature_tracker_id_test PRIVATE mono_vo)
 add_test(NAME feature_tracker_id COMMAND feature_tracker_id_test)

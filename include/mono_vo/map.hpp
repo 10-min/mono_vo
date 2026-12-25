@@ -31,13 +31,24 @@ struct KeyframeConfig {
   double max_reproj_px = 2.0;            // 새 점의 재투영 오차 상한. 가정
 };
 
+// 삼각측량 계측. 동작에는 영향이 없고, 키프레임이 지도를 키우지 못하는 이유를 분석하는 데 쓴다.
+struct TriangulationStats {
+  std::size_t candidates = 0;         // 두 키프레임에 모두 관측되고 아직 지도에 없는 점
+  std::size_t added = 0;              // 필터를 통과해 지도에 더해진 점
+  std::size_t rejected_infinite = 0;  // 동차좌표의 w 가 0 에 가까움
+  std::size_t rejected_depth = 0;     // 어느 한 카메라 뒤에 놓임
+  std::size_t rejected_angle = 0;     // 삼각각이 min_triangulation_deg 보다 작음
+  std::size_t rejected_reproj = 0;    // 재투영 오차가 max_reproj_px 보다 큼
+};
+
 // 현재 프레임이 새 키프레임이어야 하는지.
 bool shouldAddKeyframe(const Keyframe& last, const std::vector<TrackedPoint>& current,
                        const KeyframeConfig& config = {});
 
 // 두 키프레임에 모두 관측되고 아직 지도에 없는 점을 삼각측량해 지도에 더한다. 더한 개수를 돌려준다.
 // 두 키프레임의 자세가 이미 world 스케일이므로 새 점도 같은 스케일을 따른다.
+// stats 를 주면 후보 수와 탈락 사유별 개수를 채운다 (결과는 같다).
 std::size_t triangulateNewPoints(Map& map, const Keyframe& a, const Keyframe& b, const cv::Matx33d& K,
-                                 const KeyframeConfig& config = {});
+                                 const KeyframeConfig& config = {}, TriangulationStats* stats = nullptr);
 
 }  // namespace mono_vo

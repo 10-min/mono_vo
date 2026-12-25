@@ -23,7 +23,10 @@ bool shouldAddKeyframe(const Keyframe& last, const std::vector<TrackedPoint>& cu
 }
 
 std::size_t triangulateNewPoints(Map& map, const Keyframe& a, const Keyframe& b, const cv::Matx33d& K,
-                                 const KeyframeConfig& config) {
+                                 const KeyframeConfig& config, TriangulationStats* stats) {
+  TriangulationStats local;
+  TriangulationStats& st = stats ? *stats : local;
+  st = TriangulationStats{};
   // P = K [R | t]: world -> 픽셀
   auto projection = [&](const Keyframe& kf) {
     cv::Matx34d Rt(kf.R(0, 0), kf.R(0, 1), kf.R(0, 2), kf.t[0], kf.R(1, 0), kf.R(1, 1), kf.R(1, 2), kf.t[1],
@@ -42,6 +45,7 @@ std::size_t triangulateNewPoints(Map& map, const Keyframe& a, const Keyframe& b,
     xa.emplace_back(pa);
     xb.emplace_back(it->second);
   }
+  st.candidates = ids.size();
   if (ids.empty()) return 0;
 
   cv::Mat X4;
@@ -53,25 +57,38 @@ std::size_t triangulateNewPoints(Map& map, const Keyframe& a, const Keyframe& b,
   std::size_t added = 0;
   for (std::size_t i = 0; i < ids.size(); ++i) {
     const double w = X4.at<double>(3, static_cast<int>(i));
-    if (std::abs(w) < 1e-12) continue;
+    if (std::abs(w) < 1e-12) {
+      ++st.rejected_infinite;
+      continue;
+    }
     const cv::Vec3d X(X4.at<double>(0, static_cast<int>(i)) / w, X4.at<double>(1, static_cast<int>(i)) / w,
                       X4.at<double>(2, static_cast<int>(i)) / w);
 
     const cv::Vec3d xa_cam = a.R * X + a.t, xb_cam = b.R * X + b.t;
-    if (xa_cam[2] <= 0 || xb_cam[2] <= 0) continue;
+    if (xa_cam[2] <= 0 || xb_cam[2] <= 0) {
+      ++st.rejected_depth;
+      continue;
+    }
 
     const cv::Vec3d va = X - ca, vb = X - cb;
     const double cos_angle = va.dot(vb) / (cv::norm(va) * cv::norm(vb));
-    if (cos_angle > min_cos) continue;  // 삼각각이 하한보다 작다
+    if (cos_angle > min_cos) {  // 삼각각이 하한보다 작다
+      ++st.rejected_angle;
+      continue;
+    }
 
     const cv::Vec3d pa = K * xa_cam, pb = K * xb_cam;
     const double ea = cv::norm(cv::Point2d(pa[0] / pa[2], pa[1] / pa[2]) - xa[i]);
     const double eb = cv::norm(cv::Point2d(pb[0] / pb[2], pb[1] / pb[2]) - xb[i]);
-    if (ea > config.max_reproj_px || eb > config.max_reproj_px) continue;
+    if (ea > config.max_reproj_px || eb > config.max_reproj_px) {
+      ++st.rejected_reproj;
+      continue;
+    }
 
     map.points[ids[i]] = cv::Point3d(X[0], X[1], X[2]);
     ++added;
   }
+  st.added = added;
   return added;
 }
 

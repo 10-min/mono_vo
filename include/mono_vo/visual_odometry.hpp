@@ -32,10 +32,12 @@ struct FrameResult {
   cv::Matx33d R = cv::Matx33d::eye();  // X_cam = R X_world + t. world 는 map_origin_frame 의 카메라 좌표계
   cv::Vec3d t = cv::Vec3d(0, 0, 0);
   std::size_t map_points = 0;
+  std::size_t tracked_points = 0;     // 이 프레임에서 추적 중인 점 수 (지도점 여부와 무관)
   std::size_t pnp_matches = 0;        // PnP 에 넣은 2D-3D 대응 수
   std::size_t pnp_inliers = 0;
   int map_id = -1;                    // 초기화에 성공할 때마다 1 씩 증가. 같은 id 의 자세만 한 궤적으로 이어진다
   std::size_t map_origin_frame = 0;   // world 가 된 프레임의 번호
+  TriangulationStats triangulation;   // 이 프레임이 키프레임이면 새 점 삼각측량의 후보 수와 탈락 사유
   std::string event;                  // 이 프레임에서 일어난 일 (없으면 빈 문자열)
 };
 
@@ -47,6 +49,8 @@ class VisualOdometry {
 
   FrameResult process(const cv::Mat& undistorted_image);
   const Map& map() const { return map_; }
+  // 지금 프레임에서 추적 중인 점 (분석용)
+  const std::vector<TrackedPoint>& trackedPoints() const { return tracker_.points(); }
 
  private:
   FrameResult initializing(const std::vector<TrackedPoint>& points);

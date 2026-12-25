@@ -132,6 +132,46 @@ int main() {
     }
   }
 
+  // 5-1. 계측: 후보 수와 탈락 사유 개수. 계측을 켜도 결과는 같다.
+  {
+    World w = makeWorld(1.0, 0.0, 5);
+    for (int i = 0; i < 30; ++i) w.b.observations[static_cast<std::uint64_t>(i)] += cv::Point2f(0, 40);
+    w.a.observations[7777] = {1, 1};  // 한쪽에만 있는 점은 후보가 아니다
+    Map with_stats, without;
+    TriangulationStats st;
+    const std::size_t n1 = triangulateNewPoints(with_stats, w.a, w.b, K, {}, &st);
+    const std::size_t n2 = triangulateNewPoints(without, w.a, w.b, K);
+    check(n1 == n2 && with_stats.points == without.points, "계측을 켜도 결과가 같다");
+    check(st.candidates == 150, "후보는 두 키프레임에 모두 있는 150개 (" + std::to_string(st.candidates) + ")");
+    check(st.added == n1, "added 는 반환값과 같다");
+    check(st.added + st.rejected_infinite + st.rejected_depth + st.rejected_angle + st.rejected_reproj == st.candidates,
+          "추가 + 탈락 = 후보");
+    check(st.rejected_reproj >= 25, "어긋난 30개는 재투영 오차로 탈락 (" + std::to_string(st.rejected_reproj) + ")");
+
+    // 이미 지도에 있는 점은 후보가 아니다.
+    TriangulationStats again;
+    triangulateNewPoints(with_stats, w.a, w.b, K, {}, &again);
+    check(again.candidates == st.rejected_infinite + st.rejected_depth + st.rejected_angle + st.rejected_reproj,
+          "두 번째 호출의 후보는 탈락했던 점뿐");
+
+    // 이상치가 없는 장면에서도 계측이 결과를 바꾸지 않고, 같은 stats 를 다시 써도 이전 값이 남지 않는다.
+    World clean = makeWorld(1.0, 0.0, 9);
+    Map c1, c2;
+    TriangulationStats cs;
+    const std::size_t k1 = triangulateNewPoints(c1, clean.a, clean.b, K, {}, &cs);
+    const std::size_t k2 = triangulateNewPoints(c2, clean.a, clean.b, K);
+    check(k1 == k2 && c1.points == c2.points && k1 > 100, "이상치 없는 장면에서도 계측이 결과를 바꾸지 않는다");
+    triangulateNewPoints(c1, clean.a, clean.b, K, {}, &cs);  // 이미 전부 지도에 있다
+    check(cs.candidates == 0 && cs.added == 0, "같은 stats 를 다시 쓰면 새로 센다 (" + std::to_string(cs.candidates) + ")");
+
+    // 기선이 짧으면 전부 삼각각 때문에 탈락.
+    World tiny = makeWorld(0.001, 0.0, 3);
+    Map m3;
+    TriangulationStats st3;
+    triangulateNewPoints(m3, tiny.a, tiny.b, K, {}, &st3);
+    check(st3.rejected_angle == st3.candidates && st3.candidates == 150, "기선 1mm: 후보 전부가 삼각각 탈락 (" + std::to_string(st3.rejected_angle) + ")");
+  }
+
   // 6. 키프레임 판정.
   {
     Keyframe last;
