@@ -151,10 +151,12 @@
 - 작업: 2D-3D 대응으로 `solvePnPRansac` 을 호출해 자세와 inlier 를 구한다. inlier 부족 시 실패로 반환
 - 검증(Claude): 합성 장면(알려진 자세)에서 자세 오차, 잡음과 이상치 포함 시험, 점 부족 시 실패
 
-### T3-3 키프레임 선택과 새 지도점 삼각측량  [TODO]
+### T3-3 키프레임 선택과 새 지도점 삼각측량  [DONE]
 - 관련: FR-004
 - 선행: T3-2
-- 담당: 사용자 (시험과 틀은 Claude)
+- 담당: Claude (2026-12-25 진행 방식 변경, 승인 기록 참조)
+- 결과: `include/mono_vo/map.hpp`, `src/map.cpp`. `Map{points(id→world), keyframes}`, `Keyframe{R,t,observations}`, `shouldAddKeyframe`(중앙값 시차 20px 이상 또는 점 유지율 50% 미만, 둘 다 `가정`), `triangulateNewPoints`(깊이, 삼각각 1°, 재투영 2px 필터). 자세가 world 스케일이므로 새 점도 같은 스케일을 따른다
+- 시험 한계: 깊이 양수 검사는 일관된 합성 대응에서는 결과가 자연히 양수라서 변이 시험으로 검출되지 않음 (방어용 중복 검사)
 - 작업: 키프레임을 만드는 기준(추적 점 감소, 시차)을 정하고, 키프레임 사이의 새 대응을 삼각측량해 지도에 더한다. 스케일은 초기화한 지도를 기준으로 유지
 - 검증(Claude): 합성 이동에서 지도 스케일 유지, 새 점의 깊이 양수와 재투영 오차
 
@@ -187,6 +189,7 @@
 | R-09 | T2-5 | `ctest --test-dir build -R track_pair`: 대응 추출 이동량, 평행 이동은 Degenerate | Claude | `src/track_pair.cpp`, `tests/track_pair_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
 | R-10 | T3-1 | `ctest --test-dir build -R feature_tracker_id`: id 유지, 새 id 증가, 재사용 없음 | Claude | `src/feature_tracker.cpp`, `include/mono_vo/feature_tracker.hpp`, `tests/feature_tracker_id_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
 | R-11 | T3-2 | `ctest --test-dir build -R pnp`: 5개 조건×5시드 자세 오차(회전 0.5°, 이동 0.05m), 규약 구분, inlier_index, 실패 처리 | Claude | `src/pnp.cpp`, `tests/pnp_test.cpp` | PASS | 2026-12-25, T3-2 작업 (12/12) |
+| R-12 | T3-3 | `ctest --test-dir build -R map`: 스케일 유지(기선 0.3m, 2.0m), 0.5px 잡음 위치 오차, 기존 점 유지, 삼각각 필터, 재투영 필터, 키프레임 판정 | Claude | `src/map.cpp`, `tests/map_test.cpp` | PASS | 2026-12-25, T3-3 작업 (13/13) |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
@@ -208,3 +211,4 @@
 | T2-4 | 순수 회전 200점 중 H inlier 가 175~179개 | findHomography 의 mask 는 최종 보정 전에 셈 | 같은 H 로 전달 오차를 직접 계산해 비교 | 전달 오차로 inlier 재계산 | 라이브러리 mask 를 그대로 믿지 않고 독립 계산과 대조 |
 | T2-5 | E 가 잘 맞는 쌍이 Degenerate 로 연기됨 | `max_h_inlier_ratio` 0.9 가 실제 장면에서 너무 낮음 | 45쌍 실측 (H 0.90~0.96, E 0.89~0.96) | 0.95 로 상향 (사용자 결정) | 가정값은 실측 후 확정하고 PLAN 에 기록 |
 | T3-2 | (없음) | | 참조 구현으로 시험을 먼저 검증, 변이 6종 모두 검출 | `solvePnPRansac`(EPNP) 후 inlier 로 반복 최적화 | |
+| T3-3 | (없음) | | 변이 8종 중 6종 검출. 깊이 검사는 합성 대응에서 자연히 양수라 검출 불가 (방어용 중복 검사로 판단) | | |
