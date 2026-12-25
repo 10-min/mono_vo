@@ -144,10 +144,10 @@
 - 범위 조정 (2026-12-20, Claude 가 보고 후 진행. 사용자 승인 아님): 이 Task 는 `FeatureTracker` 의 점 ID 부여(`TrackedPoint {id, position}`)까지만 한다. 지도점과 키프레임 자료구조는 쓰는 Task(T3-2, T3-3)에서 만든다. 아직 쓰이지 않는 자료구조를 미리 설계하지 않기 위함. 관련 문구는 위 작업 설명을 따른다
 - 결과 (2026-12-20): **PASS**. `feature_tracker_id_test` 통과(한 장 안의 id 고유, 이어진 점의 id 유지, 보충된 점은 새 id 이고 이전 최댓값보다 큼, 12장 영상열에서 재사용 없음, 영상 교체 시 id 단절). 틀린 구현 4종(살아남은 점에 새 id, id 를 인덱스로 재부여, 보충마다 id 초기화, id 고정)에서 시험이 실패함을 확인. 기존 `feature_tracker_test`(R-04) 통과, `track` 이 V1_01 전체를 오류 없이 처리. clean build 경고 없음, `ctest` 11/11
 
-### T3-2 PnP 자세 추정  [TODO]
+### T3-2 PnP 자세 추정  [DONE]
 - 관련: FR-004
 - 선행: T3-1
-- 담당: 사용자 (시험과 틀은 Claude)
+- 담당: Claude (2026-12-25 사용자 요청: 포트폴리오 일정 때문에 구현은 Claude, 문제 해결 과정을 기록)
 - 작업: 2D-3D 대응으로 `solvePnPRansac` 을 호출해 자세와 inlier 를 구한다. inlier 부족 시 실패로 반환
 - 검증(Claude): 합성 장면(알려진 자세)에서 자세 오차, 잡음과 이상치 포함 시험, 점 부족 시 실패
 
@@ -186,6 +186,7 @@
 | R-08 | T2-4 | `ctest --test-dir build -R initializer`: 3D 복원, 재투영 오차, 연기 사유 4종, 평면·거의 순수 회전 퇴화, 삼각각 필터, toString | Claude | `src/initializer.cpp`, `tests/initializer_test.cpp`, `tests/synthetic_scene.hpp` | PASS | 2026-12-20, T3-1 작업 |
 | R-09 | T2-5 | `ctest --test-dir build -R track_pair`: 대응 추출 이동량, 평행 이동은 Degenerate | Claude | `src/track_pair.cpp`, `tests/track_pair_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
 | R-10 | T3-1 | `ctest --test-dir build -R feature_tracker_id`: id 유지, 새 id 증가, 재사용 없음 | Claude | `src/feature_tracker.cpp`, `include/mono_vo/feature_tracker.hpp`, `tests/feature_tracker_id_test.cpp` | PASS | 2026-12-20, T3-1 작업 |
+| R-11 | T3-2 | `ctest --test-dir build -R pnp`: 5개 조건×5시드 자세 오차(회전 0.5°, 이동 0.05m), 규약 구분, inlier_index, 실패 처리 | Claude | `src/pnp.cpp`, `tests/pnp_test.cpp` | PASS | 2026-12-25, T3-2 작업 (12/12) |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
@@ -194,3 +195,16 @@
 | 2026-12-14 | PLAN (Phase 개요, Phase 1 Task) | 승인 | |
 | 2026-12-19 | Phase 1 완료, Phase 2 상세 Task | 승인 | T1-2, T1-4 사용자 검증 PASS 후 |
 | 2026-12-20 | Phase 2 완료, Phase 3 상세 Task | 승인 | T2-5 사용자 육안 확인 PASS 후. `max_h_inlier_ratio` 0.95 |
+| 2026-12-25 | 진행 방식 | 변경 | 사용자 요청: 포트폴리오 일정으로 구현은 Claude가 PLAN 대로 진행하고 문제 해결 과정을 기록. Phase 승인 지점은 그대로 |
+
+## 문제 해결 기록
+포트폴리오용. 형식: 증상 → 원인 → 확인 방법 → 해결 → 재발 방지.
+
+| Task | 증상 | 원인 | 확인 | 해결 | 재발 방지 |
+|---|---|---|---|---|---|
+| T2-3 | 이동 방향 오차가 2° 를 자주 넘음 | RANSAC 의 E 는 5점 최소 표본 모델이라 잡음에 민감 | 합성 장면 50시드 분포 측정 | inlier 8점 최소제곱으로 E 를 다시 맞추고 recoverPose 재호출 | 조건별 시드 분포를 먼저 재고 기준을 정함 |
+| T2-4 | 정상 장면이 TooFewPoints, Degenerate 가 안 걸림 | E 대신 H 의 mask 로 삼각측량, CV_32F 를 `at<double>` 로 읽음, 정수 나눗셈으로 비율 0 | 시험 실패 목록과 `Mat::type()` 출력 | E 의 mask 사용, 타입 맞춤, 비율을 double 로 계산 | 변이 시험으로 시험이 잘못된 구현을 잡는지 확인 |
+| T2-4 | 거의 순수 회전이 Degenerate 가 아닌 TooFewMatches | E 추정 실패가 H 검사보다 먼저 일어남 | 시험 3건 실패 | H 검사를 E 추정 앞으로 이동 | 판정 순서를 시험에 명시 |
+| T2-4 | 순수 회전 200점 중 H inlier 가 175~179개 | findHomography 의 mask 는 최종 보정 전에 셈 | 같은 H 로 전달 오차를 직접 계산해 비교 | 전달 오차로 inlier 재계산 | 라이브러리 mask 를 그대로 믿지 않고 독립 계산과 대조 |
+| T2-5 | E 가 잘 맞는 쌍이 Degenerate 로 연기됨 | `max_h_inlier_ratio` 0.9 가 실제 장면에서 너무 낮음 | 45쌍 실측 (H 0.90~0.96, E 0.89~0.96) | 0.95 로 상향 (사용자 결정) | 가정값은 실측 후 확정하고 PLAN 에 기록 |
+| T3-2 | (없음) | | 참조 구현으로 시험을 먼저 검증, 변이 6종 모두 검출 | `solvePnPRansac`(EPNP) 후 inlier 로 반복 최적화 | |
