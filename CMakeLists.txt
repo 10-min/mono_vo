@@ -72,6 +72,9 @@ add_test(NAME track_pair COMMAND track_pair_test)
 add_executable(init_check apps/init_check.cpp)
 target_link_libraries(init_check PRIVATE mono_vo)
 
+add_executable(run_vo apps/run_vo.cpp)
+target_link_libraries(run_vo PRIVATE mono_vo)
+
 add_executable(feature_tracker_id_test tests/feature_tracker_id_test.cpp)
 target_link_libraries(feature_tracker_id_test PRIVATE mono_vo)
 add_test(NAME feature_tracker_id COMMAND feature_tracker_id_test)
