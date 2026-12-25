@@ -170,7 +170,7 @@
 - 작업: 초기화(연기 포함), 추적, PnP, 키프레임 갱신을 한 흐름으로 묶는다. PnP 실패 시 실패를 기록하고 지도를 버린 뒤 다시 초기화
 - 검증(Claude): 합성 영상열에서 정상 진행, 일부러 끊은 구간에서 실패 기록과 재초기화
 
-### T3-5 V1_01 전체 실행과 궤적 저장  [IN_PROGRESS (사용자 검증 대기)]
+### T3-5 V1_01 전체 실행과 궤적 저장  [DONE]
 - 관련: FR-004, FR-005
 - 선행: T3-4
 - 담당: 사용자와 Claude
@@ -184,6 +184,7 @@
   - PnP 실패 직전 대응 중앙값 88개 중 inlier 24개 (합성 시험에서 본 패턴과 같다. 원인은 미확인, Phase 4 실패 분석 대상)
   - 키프레임 396개 중 369개가 새 지도점을 0개 추가 (개선 여지, Phase 4 실패 분석 대상)
   - 산출물: `results/vo_frames.csv`, `results/vo_log.txt`, `results/vo_map*.tum`, `results/eval_vo_map*/` (git 밖)
+- 사용자 확인 (2026-12-25): 궤적 그래프 확인 후 PASS
 - 사용자 확인 절차: `results/eval_vo_map0/trajectory_map.png` 와 `trajectory_raw.png` 를 열어 추정 궤적(색)이 기준 궤적(점선)의 모양을 따라가는지, 튀는 구간이 없는지 본다. `results/vo_log.txt` 에서 PnP 실패가 어떤 프레임에서 몰리는지도 본다
 
 ## 회귀 시험 목록
@@ -202,7 +203,7 @@
 | R-11 | T3-2 | `ctest --test-dir build -R pnp`: 5개 조건×5시드 자세 오차(회전 0.5°, 이동 0.05m), 규약 구분, inlier_index, 실패 처리 | Claude | `src/pnp.cpp`, `tests/pnp_test.cpp` | PASS | 2026-12-25, T3-2 작업 (12/12) |
 | R-12 | T3-3 | `ctest --test-dir build -R map`: 스케일 유지(기선 0.3m, 2.0m), 0.5px 잡음 위치 오차, 기존 점 유지, 삼각각 필터, 재투영 필터, 키프레임 판정 | Claude | `src/map.cpp`, `tests/map_test.cpp` | PASS | 2026-12-25, T3-3 작업 (13/13) |
 | R-13 | T3-4 | `ctest --test-dir build -R vo`: 합성 영상열(60장)에서 초기화, 추적(회전 1°, 위치 10% 이내), 끊긴 구간의 PnP 실패 기록, 재초기화 후 추적, 키프레임 갱신 | Claude | `src/visual_odometry.cpp`, `tests/vo_test.cpp` | PASS | 2026-12-25, T3-4 작업 (14/14) |
-| R-14 | T3-5 | `./build/run_vo ~/datasets/euroc/V1_01_easy results`: 자세 출력 비율 90% 이상, 종료 코드 0 (ctest 에 넣지 않음: 데이터셋 필요) | Claude | `src/visual_odometry.cpp`, `apps/run_vo.cpp` | PASS (90.56%) | 2026-12-25, T3-5 작업 |
+| R-14 | T3-5 | `./build/run_vo ~/datasets/euroc/V1_01_easy results`: 자세 출력 비율 90% 이상, 종료 코드 0 (ctest 에 넣지 않음: 데이터셋 필요) | Claude | `src/visual_odometry.cpp`, `apps/run_vo.cpp` | PASS (90.56%, 재실행 결과 시간 열 제외 동일) | 2026-12-25, T3-5 작업 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
