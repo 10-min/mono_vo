@@ -13,7 +13,7 @@ find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs videoio video f
 find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 find_package(Ceres REQUIRED)
 
-add_library(mono_vo STATIC src/euroc_dataset.cpp src/trajectory_writer.cpp src/feature_tracker.cpp src/parallax.cpp src/two_view.cpp src/initializer.cpp src/track_pair.cpp src/pnp.cpp src/map.cpp src/visual_odometry.cpp)
+add_library(mono_vo STATIC src/euroc_dataset.cpp src/trajectory_writer.cpp src/feature_tracker.cpp src/parallax.cpp src/two_view.cpp src/initializer.cpp src/track_pair.cpp src/pnp.cpp src/map.cpp src/visual_odometry.cpp src/bundle_adjustment.cpp)
 target_include_directories(mono_vo PUBLIC include ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(mono_vo PUBLIC ${OpenCV_LIBS} Eigen3::Eigen Ceres::ceres)
 target_compile_options(mono_vo PRIVATE -Wall -Wextra -Wpedantic)
@@ -105,3 +105,7 @@ add_test(NAME vo COMMAND vo_test)
 add_executable(ceres_test tests/ceres_test.cpp)
 target_link_libraries(ceres_test PRIVATE mono_vo)
 add_test(NAME ceres COMMAND ceres_test)
+
+add_executable(bundle_adjustment_test tests/bundle_adjustment_test.cpp)
+target_link_libraries(bundle_adjustment_test PRIVATE mono_vo)
+add_test(NAME bundle_adjustment COMMAND bundle_adjustment_test)
