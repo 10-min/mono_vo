@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "eval")
     parser.add_argument("--run-vo", type=Path, default=ROOT / "build" / "run_vo")
     parser.add_argument("--min-poses", type=int, default=30)
+    parser.add_argument("--ba", action="store_true", help="키프레임마다 Local BA 를 돌린다 (기본은 끔)")
     args = parser.parse_args()
 
     if not args.run_vo.exists():
@@ -29,7 +30,7 @@ def main():
     if not reference.exists():
         subprocess.run([sys.executable, str(ROOT / "scripts" / "gt_to_tum.py"), str(args.sequence_dir), str(reference)],
                        check=True)
-    subprocess.run([str(args.run_vo), str(args.sequence_dir), str(run_dir)], check=True)
+    subprocess.run([str(args.run_vo), str(args.sequence_dir), str(run_dir)] + (['--ba'] if args.ba else []), check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts" / "evaluate_maps.py"), str(run_dir), "--reference", str(reference),
                     "--out", str(args.out), "--min-poses", str(args.min_poses)], check=True)
 

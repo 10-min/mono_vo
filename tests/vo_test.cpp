@@ -118,13 +118,24 @@ int main() {
   const auto scene = makeScene(11), other = makeScene(99);
   const int total = 60, break_begin = 22, break_end = 24;
 
-  VisualOdometry vo(K);
-  std::vector<FrameResult> results;
-  for (int i = 0; i < total; ++i) {
-    const bool broken = i >= break_begin && i <= break_end;
-    const cv::Mat img = broken ? render(other, truePose(i), 1000 + i) : render(scene, truePose(i), 1000 + i);
-    results.push_back(vo.process(img));
-  }
+  // 한 설정으로 시퀀스를 돌린다. BA 가 적용된 프레임에서는 출력 자세가 지도의 마지막 키프레임 자세와 같은지도 기록한다.
+  std::vector<bool> ba_pose_is_keyframe_pose;
+  auto runSequence = [&](const VoConfig& cfg) {
+    VisualOdometry vo(K, cfg);
+    std::vector<FrameResult> out;
+    ba_pose_is_keyframe_pose.clear();
+    for (int i = 0; i < total; ++i) {
+      const bool broken = i >= break_begin && i <= break_end;
+      const cv::Mat img = broken ? render(other, truePose(i), 1000 + i) : render(scene, truePose(i), 1000 + i);
+      out.push_back(vo.process(img));
+      if (out.back().ba.applied) {
+        const Keyframe& kf = vo.map().keyframes.back();
+        ba_pose_is_keyframe_pose.push_back(cv::norm(kf.R - out.back().R) == 0 && cv::norm(kf.t - out.back().t) == 0);
+      }
+    }
+    return out;
+  };
+  const std::vector<FrameResult> results = runSequence(VoConfig{});
 
   std::cout << "프레임별 결과 (상태/자세/지도점/inlier/사건):\n";
   for (int i = 0; i < total; ++i) {
@@ -204,6 +215,80 @@ int main() {
     } else {
       check(st.candidates == 0, "키프레임이 아닌 프레임은 삼각측량하지 않음 (프레임 " + std::to_string(i) + ")");
     }
+  }
+
+  // 6. Local BA (T5-3): 기본값은 꺼져 있고, 켜면 키프레임에서만 돌며 정확도는 유지된다.
+  for (const auto& r : results) {
+    check(r.ba.keyframes == 0 && !r.ba.applied, "BA 를 켜지 않으면 BA 결과가 비어 있음");
+    check(r.event.find("BA") == std::string::npos, "BA 를 켜지 않으면 사건에 BA 가 나오지 않음: " + r.event);
+  }
+  VoConfig with_ba;
+  with_ba.use_local_ba = true;
+  const std::vector<FrameResult> ba_results = runSequence(with_ba);
+  const std::vector<bool> pose_matches = ba_pose_is_keyframe_pose;
+  {
+    int applied = 0, ran = 0;
+    for (int i = 0; i < total; ++i) {
+      const auto& r = ba_results[i];
+      const bool keyframe = r.event.find("키프레임") != std::string::npos;
+      if (!keyframe) check(r.ba.keyframes == 0, "키프레임이 아닌 프레임(" + std::to_string(i) + ")에서는 BA 를 돌리지 않음");
+      if (keyframe) {
+        check(r.event.find("BA") != std::string::npos, "BA 를 켜면 키프레임 사건에 BA 결과가 나옴: " + r.event);
+        ++ran;
+        if (r.ba.applied) ++applied;
+      }
+      if (r.ba.applied) {
+        check(r.ba.rmse_after_px <= r.ba.rmse_before_px, "적용된 BA 는 오차를 늘리지 않음");
+        check(r.ba.keyframes >= 2 && r.ba.keyframes <= with_ba.ba.window, "BA 창 크기");
+      }
+    }
+    check(ran >= 3, "BA 시험이 의미 있으려면 키프레임이 여러 번 있어야 함 (" + std::to_string(ran) + ")");
+    check(applied >= 1, "BA 가 한 번 이상 적용됨 (" + std::to_string(applied) + "/" + std::to_string(ran) + ")");
+    check(!pose_matches.empty(), "BA 가 적용된 프레임이 있음");
+    for (bool ok : pose_matches) check(ok, "BA 가 적용된 프레임의 출력 자세는 지도의 키프레임 자세와 같음");
+    std::cout << "BA: 키프레임 " << ran << "개 중 " << applied << "개 적용\n";
+
+    // PnP 실패 위치와 재초기화는 BA 를 켜도 같은 구간에서 일어난다.
+    int failed_ba = -1;
+    for (int i = break_begin; i < total; ++i)
+      if (ba_results[i].event.find("pnp 실패") != std::string::npos) { failed_ba = i; break; }
+    check(failed_ba >= break_begin && failed_ba <= break_end + 2, "BA 를 켜도 끊긴 구간에서 PnP 실패 (프레임 " + std::to_string(failed_ba) + ")");
+
+    // 정확도: 첫 구간과 마지막 구간
+    int first_ba = -1;
+    for (int i = 0; i < break_begin; ++i)
+      if (ba_results[i].has_pose) { first_ba = i; break; }
+    check(first_ba >= 0, "BA 를 켜도 초기화에 성공");
+    if (first_ba >= 0) {
+      std::vector<std::pair<int, FrameResult>> seg;
+      for (int i = first_ba; i < break_begin; ++i)
+        if (ba_results[i].has_pose) seg.push_back({i, ba_results[i]});
+      const Errors e = compare(seg, static_cast<int>(ba_results[first_ba].map_origin_frame));
+      std::cout << "BA 첫 구간: 회전 오차 최대 " << e.rot_deg_max << "°, 위치 오차/경로 " << e.pos_rel_max << "\n";
+      check(e.rot_deg_max < 1.0, "BA 첫 구간 회전 오차 " + std::to_string(e.rot_deg_max));
+      check(e.pos_rel_max < 0.1, "BA 첫 구간 위치 오차 " + std::to_string(e.pos_rel_max));
+    }
+    const int last_map_ba = ba_results.back().map_id;
+    int reinit_ba = -1;
+    for (int i = total - 1; i >= 0 && ba_results[i].has_pose && ba_results[i].map_id == last_map_ba; --i) reinit_ba = i;
+    check(reinit_ba >= 0, "BA 를 켜도 마지막 프레임까지 추적 중");
+    if (reinit_ba >= 0) {
+      std::vector<std::pair<int, FrameResult>> seg;
+      for (int i = reinit_ba; i < total; ++i) seg.push_back({i, ba_results[i]});
+      const Errors e = compare(seg, static_cast<int>(ba_results[reinit_ba].map_origin_frame));
+      std::cout << "BA 마지막 구간: 회전 오차 최대 " << e.rot_deg_max << "°, 위치 오차/경로 " << e.pos_rel_max << "\n";
+      check(e.rot_deg_max < 1.0, "BA 마지막 구간 회전 오차 " + std::to_string(e.rot_deg_max));
+      check(e.pos_rel_max < 0.1, "BA 마지막 구간 위치 오차 " + std::to_string(e.pos_rel_max));
+    }
+  }
+  {
+    // 같은 입력이면 같은 결과 (BA 는 단일 스레드로 돌려 결정적이다)
+    const std::vector<FrameResult> again = runSequence(with_ba);
+    bool same = again.size() == ba_results.size();
+    for (std::size_t i = 0; same && i < again.size(); ++i)
+      same = again[i].has_pose == ba_results[i].has_pose && cv::norm(again[i].R - ba_results[i].R) == 0 &&
+             cv::norm(again[i].t - ba_results[i].t) == 0 && again[i].map_points == ba_results[i].map_points;
+    check(same, "BA 를 켠 실행이 결정적임");
   }
 
   if (g_failures == 0) std::cout << "vo_test: all passed\n";

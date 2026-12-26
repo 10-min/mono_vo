@@ -1,5 +1,7 @@
 #include "mono_vo/visual_odometry.hpp"
 
+#include <cstdio>
+
 #include <algorithm>
 
 namespace mono_vo {
@@ -125,6 +127,20 @@ FrameResult VisualOdometry::tracking(const std::vector<TrackedPoint>& points) {
         triangulateNewPoints(map_, map_.keyframes.back(), kf, K_, config_.keyframe, &out.triangulation);
     map_.keyframes.push_back(std::move(kf));
     out.event = "키프레임: 지도점 +" + std::to_string(added);
+    if (config_.use_local_ba) {
+      out.ba = localBundleAdjustment(map_, K_, config_.ba);
+      if (out.ba.applied) {
+        // 현재 프레임이 키프레임이므로 다듬어진 자세를 출력한다.
+        out.R = map_.keyframes.back().R;
+        out.t = map_.keyframes.back().t;
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), ", BA 적용 (재투영 %.2f -> %.2f px, 점 %zu)", out.ba.rmse_before_px,
+                      out.ba.rmse_after_px, out.ba.points);
+        out.event += buf;
+      } else {
+        out.event += ", BA 미적용";
+      }
+    }
   }
   out.map_points = map_.points.size();
   return out;

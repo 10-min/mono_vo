@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mono_vo/bundle_adjustment.hpp"
 #include "mono_vo/feature_tracker.hpp"
 #include "mono_vo/initializer.hpp"
 #include "mono_vo/map.hpp"
@@ -18,6 +19,8 @@ struct VoConfig {
   InitConfig init;
   PnPConfig pnp;
   KeyframeConfig keyframe;
+  bool use_local_ba = false;           // 키프레임을 만들 때마다 Local BA 를 돌린다. 기본은 꺼짐 (T5-3 에서 전후를 비교)
+  BaConfig ba;
   double init_min_parallax_px = 15.0;  // 이 이동량(중앙값) 이상일 때만 초기화를 시도. 가정 (ParallaxConfig 와 같은 값)
   std::size_t init_min_shared = 50;    // 초기화 후보와 공유하는 점이 이보다 적으면 후보를 새로 잡는다. 가정
   int init_max_wait_frames = 30;       // 후보를 잡은 뒤 이만큼 지나도 초기화가 안 되면 후보를 새로 잡는다. 가정
@@ -38,6 +41,7 @@ struct FrameResult {
   int map_id = -1;                    // 초기화에 성공할 때마다 1 씩 증가. 같은 id 의 자세만 한 궤적으로 이어진다
   std::size_t map_origin_frame = 0;   // world 가 된 프레임의 번호
   TriangulationStats triangulation;   // 이 프레임이 키프레임이면 새 점 삼각측량의 후보 수와 탈락 사유
+  BaResult ba;                        // 이 프레임에서 Local BA 를 돌렸다면 그 결과 (돌리지 않았으면 keyframes == 0). applied 면 R, t 는 BA 로 다듬은 키프레임 자세
   std::string event;                  // 이 프레임에서 일어난 일 (없으면 빈 문자열)
 };
 
