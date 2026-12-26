@@ -260,11 +260,15 @@
   5. clean build 와 자동 회귀가 통과한다
 - 참고: BA 는 추적 드리프트로 어긋난 2D 대응 자체는 고치지 못한다 (T4-2). 개선이 작을 수 있다.
 
-### T5-1 Ceres 설치와 빌드 연결  [TODO]
+### T5-1 Ceres 설치와 빌드 연결  [DONE]
 - 관련: FR-006
 - 선행: 없음
 - 작업: Ceres(와 의존 라이브러리)를 설치하고 CMake 에서 찾는다. **새 외부 의존성이라 설치 방법(apt 패키지 또는 소스 빌드)을 사용자에게 확인받고 진행한다**
 - 검증(Claude): 최소 예제가 빌드되고 실행됨, 기존 `ctest` 전부 통과
+- 결과 (2026-12-26, Claude): 사용자가 `sudo apt install libceres-dev` 를 직접 실행 (이 세션은 sudo 비밀번호를 입력할 수 없음). Ceres 2.2.0 (Eigen 3.4, glog, gflags, SuiteSparse 포함). `CMakeLists.txt` 에 `find_package(Ceres REQUIRED)` 와 `mono_vo` 링크(`Ceres::ceres`) 추가, 최소 시험 `ceres_test`(지수 곡선 복원, 오차 1e-6 이내) 등록(R-16).
+  - 변이: 반복 횟수를 0으로 하면 시험 실패(m=0, c=0)
+  - 기존 결과 재현: V1_01 `run_eval.py` 재실행에서 지도별 궤적 해시가 T4-3 과 같고 자세 출력 90.56%, ATE 0.114 m 동일
+  - clean build 경고 없음, `ctest` 16/16 PASS, `check_dataset` 종료 코드 0
 
 ### T5-2 Local BA 모듈과 합성 시험  [TODO]
 - 관련: FR-006
@@ -310,6 +314,7 @@
 | R-13 | T3-4 | `ctest --test-dir build -R vo`: 합성 영상열(60장)에서 초기화, 추적(회전 1°, 위치 10% 이내), 끊긴 구간의 PnP 실패 기록, 재초기화 후 추적, 키프레임 갱신 | Claude | `src/visual_odometry.cpp`, `tests/vo_test.cpp` | PASS | 2026-12-25, T3-4 작업 (14/14) |
 | R-14 | T3-5 | `./build/run_vo ~/datasets/euroc/V1_01_easy results`: 자세 출력 비율 90% 이상, 종료 코드 0 (ctest 에 넣지 않음: 데이터셋 필요) | Claude | `src/visual_odometry.cpp`, `apps/run_vo.cpp` | PASS (90.56%, 재실행 결과 시간 열 제외 동일) | 2026-12-25, T3-5 작업 |
 | R-15 | T4-1 | `ctest --test-dir build -R evaluate_maps`: 가중 RMS 손계산, 가장 긴 지도, 제외·실패 지도의 사유, 평가 실패 시 종료 코드 (`.venv` 필요) | Claude | `scripts/evaluate_maps.py`, `tests/evaluate_maps_test.py` | PASS | 2026-12-25, T4-1 작업 (15/15) |
+| R-16 | T5-1 | `ctest --test-dir build -R ceres`: Ceres 가 연결되어 곡선 복원이 1e-6 이내 (변이: 반복 0회) | Claude | `CMakeLists.txt`, `tests/ceres_test.cpp` | PASS | 2026-12-26 |
 
 ## 승인 기록
 | 날짜 | 대상 | 결정 | 코멘트 |
