@@ -143,8 +143,6 @@ PnP가 26번 실패했습니다. 실패 직전 상태를 기록하는 계측을 
 
 ## 만든 사람과 AI 사용
 
-> **작성자 확인 필요:** 아래 분담은 작업 기록(PLAN.md, 대화)에서 확인되는 범위만 적은 초안입니다. 사실과 다르면 고쳐 주세요.
-
 - **직접 작성한 것:** 특징점 추적의 핵심(`src/feature_tracker.cpp`), essential matrix 정제 단계(`src/two_view.cpp`), 2-view 초기화의 삼각측량과 판정 코드(`src/initializer.cpp`).
 - **AI(Claude Code)가 작성한 것:** PnP, 지도와 키프레임, Local BA, 전체 파이프라인(`pnp`, `map`, `bundle_adjustment`, `visual_odometry`), 추적 점 id 추가, 모든 실행 파일, 평가와 실패 분석 스크립트, ORB-SLAM3 빌드와 실행 스크립트, 합성 장면과 대부분의 시험, 빌드 설정, EuRoC 로더, 문서 초안.
 - **작업 방식:** 사용자가 요구사항(PRD)과 계획(PLAN)을 승인하고, Claude가 시험을 먼저 쓰고 변이 시험으로 검증한 뒤 구현했습니다. 12월 말 일정 때문에 PnP 이후 구현과 Phase 5(Local BA, ORB-SLAM3 비교)는 Claude가 맡았고, 기준값 결정(예: `max_h_inlier_ratio` 0.95, PnP 임계값 3 px)과 결과 확인(사진, 그래프, 원인 판단), 외부 설치(Ceres, ORB-SLAM3 의존 패키지)의 승인은 사용자가 했습니다.
